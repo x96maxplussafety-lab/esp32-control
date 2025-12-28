@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ESP32 Control</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { font-family: sans-serif; background: #1c1c1d; color: white; margin: 0; padding: 15px; user-select: none; }
+        .status { font-size: 12px; color: #888; margin-bottom: 10px; text-align: center; }
+        .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .card { background: #2c2c2e; padding: 12px; border-radius: 12px; text-align: center; border: 1px solid #3a3a3c; }
+        .led { width: 12px; height: 12px; border-radius: 50%; background: #444; display: inline-block; margin-bottom: 5px; transition: 0.3s; }
+        .led.on { background: #30d158; box-shadow: 0 0 10px #30d158; }
+        button { background: #007aff; color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
+        button:active { background: #0056b3; }
+        .slider-box { background: #2c2c2e; padding: 15px; border-radius: 12px; margin-top: 10px; border: 1px solid #3a3a3c; }
+        input[type=range] { width: 100%; margin-top: 10px; }
+        .val-label { float: right; color: #007aff; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="status" id="stat">Sincronizzazione con ESP32...</div>
+    
+    <div class="grid" id="ledButtons"></div>
+    <div id="sliders"></div>
+
+    <script>
+        const webapp = window.Telegram.WebApp;
+        webapp.expand();
+
+        const BOT_TOKEN = "IL_TUO_TOKEN"; // Inserisci qui il tuo Token
+        const CHAT_ID = "IL_TUO_ID";       // Inserisci qui il tuo ID
+        const URL = `https://api.telegram.org/bot${BOT_TOKEN}`;
+
+        // Genera 10 LED e Bottoni
+        const ledCont = document.getElementById('ledButtons');
+        for(let i=0; i<10; i++) {
+            ledCont.innerHTML += `<div class="card"><div id="l${i}" class="led"></div><button onclick="send('b',${i})">Pulsante ${i+1}</button></div>`;
+        }
+
+        // Genera 5 Slider
+        const sldCont = document.getElementById('sliders');
+        for(let i=0; i<5; i++) {
+            sldCont.innerHTML += `<div class="slider-box">Slider ${i+1} <span class="val-label" id="v${i}">0</span><input type="range" min="0" max="255" value="0" onchange="send('s',${i},this.value)"></div>`;
+        }
+
+        async function send(type, id, val=0) {
+            const data = JSON.stringify({t:type, i:id, v:parseInt(val)});
+            await fetch(`${URL}/sendMessage?chat_id=${CHAT_ID}&text=${data}&disable_notification=true`);
+        }
+
+        async function updateStatus() {
+            try {
+                const r = await fetch(`${URL}/getUpdates?offset=-1`);
+                const res = await r.json();
+                if(res.result.length > 0) {
+                    const lastMsg = res.result[0].message.text;
+                    if(lastMsg.startsWith('{')) {
+                        const json = JSON.parse(lastMsg);
+                        json.l.forEach((s, i) => document.getElementById(`l${i}`).className = s ? 'led on' : 'led');
+                        json.s.forEach((v, i) => {
+                            document.getElementById(`v${i}`).innerText = v;
+                            document.getElementById(`s${i}`).value = v;
+                        });
+                        document.getElementById('stat').innerText = "Online - Sincronizzato";
+                    }
+                }
+            } catch(e) {}
+        }
+
+        setInterval(updateStatus, 2000); // Polling ogni 2 secondi
+    </script>
+</body>
+</html>
